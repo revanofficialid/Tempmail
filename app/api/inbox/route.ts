@@ -1,0 +1,25 @@
+import { NextRequest, NextResponse } from "next/server";
+import { createClient } from "@supabase/supabase-js";
+
+export const dynamic = "force-dynamic";
+
+export async function GET(req: NextRequest) {
+  const address = req.nextUrl.searchParams.get("address")?.toLowerCase();
+  if (!address || !/^[^@\s]+@mail\.ryzantzy\.biz\.id$/.test(address)) {
+    return NextResponse.json({ error: "Alamat email tidak valid." }, { status: 400 });
+  }
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !key) return NextResponse.json({ error: "Database belum dikonfigurasi." }, { status: 503 });
+
+  const supabase = createClient(url, key, { auth: { persistSession: false } });
+  const { data, error } = await supabase.from("messages")
+    .select("id,sender,subject,preview,received_at")
+    .eq("recipient", address)
+    .gt("expires_at", new Date().toISOString())
+    .order("received_at", { ascending: false })
+    .limit(50);
+
+  if (error) return NextResponse.json({ error: "Gagal membaca inbox." }, { status: 500 });
+  return NextResponse.json({ messages: data ?? [] });
+}
