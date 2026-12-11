@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { Resend } from "resend";
+import { Webhook } from "svix";
 import { createClient } from "@supabase/supabase-js";
 
 export const runtime = "nodejs";
@@ -14,21 +15,22 @@ export async function POST(req: NextRequest) {
   }
 
   const rawBody = await req.text();
-  const resend = new Resend(apiKey);
-  let event: any;
-  try {
-    event = resend.webhooks.verify({
-      payload: rawBody,
-      headers: {
-        "svix-id": req.headers.get("svix-id") || "",
-        "svix-timestamp": req.headers.get("svix-timestamp") || "",
-        "svix-signature": req.headers.get("svix-signature") || ""
-      },
-      secret: webhookSecret
-    });
-  } catch {
-    return NextResponse.json({ error: "Invalid webhook signature." }, { status: 400 });
-  }
+  const wh = new Webhook(webhookSecret);
+
+let event: any;
+
+try {
+  event = wh.verify(rawBody, {
+    "svix-id": req.headers.get("svix-id") || "",
+    "svix-timestamp": req.headers.get("svix-timestamp") || "",
+    "svix-signature": req.headers.get("svix-signature") || ""
+  });
+} catch {
+  return NextResponse.json(
+    { error: "Invalid webhook signature." },
+    { status: 400 }
+  );
+}
 
   if (event.type !== "email.received") return NextResponse.json({ received: true, ignored: true });
   const emailId = event.data?.email_id;
