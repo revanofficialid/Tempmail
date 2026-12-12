@@ -84,10 +84,18 @@ export async function POST(req: NextRequest) {
   const supabase = createClient(supabaseUrl, serviceKey, {
     auth: { persistSession: false }
   });
-  const ttl = Math.max(
+  const defaultTtl = Math.max(
     5,
     Math.min(1440, Number(process.env.MAILBOX_TTL_MINUTES || 60))
   );
+  const { data: mailbox } = await supabase.from("mailboxes")
+    .select("ttl_minutes")
+    .eq("address", recipient)
+    .maybeSingle();
+  const configuredTtl = Number(mailbox?.ttl_minutes);
+  const ttl = Number.isInteger(configuredTtl) && configuredTtl >= 5 && configuredTtl <= 1440
+    ? configuredTtl
+    : defaultTtl;
   const rawTextBody = typeof email.text === "string" ? email.text : "";
   // Normalize escaped line breaks sometimes returned literally by upstream email payloads.
   const textBody = rawTextBody
