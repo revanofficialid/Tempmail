@@ -27,6 +27,7 @@ export default function Home() {
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [clearingInbox, setClearingInbox] = useState(false);
+  const [copiedContent, setCopiedContent] = useState(false);
 
   const refreshInbox = useCallback(async () => {
     if (!address) return;
@@ -125,6 +126,22 @@ export default function Home() {
     }
   }
 
+  async function copyMessageContent() {
+    if (!selectedMessage) return;
+    const content = [
+      `Subjek: ${selectedMessage.subject || "(Tanpa subjek)"}` ,
+      `Pengirim: ${selectedMessage.sender}` ,
+      "",
+      selectedMessage.body_text || selectedMessage.preview || ""
+    ].join("\n");
+    try {
+      await navigator.clipboard.writeText(content);
+      setCopiedContent(true);
+      window.setTimeout(() => setCopiedContent(false), 1800);
+    } catch {
+      setNotice("Clipboard tidak tersedia di browser ini.");
+    }
+  }
   async function clearInbox() {
     if (!address || messages.length === 0) return;
     if (!window.confirm(`Hapus semua ${messages.length} email dari alamat ini? Tindakan ini tidak bisa dibatalkan.`)) return;
@@ -220,6 +237,7 @@ export default function Home() {
             {detailLoading ? <div className="py-16 text-center text-slate-400">Memuat isi email...</div> : <>
               <h2 className="break-words text-xl font-bold">{selectedMessage.subject || "(Tanpa subjek)"}</h2>
               <div className="mt-4 rounded-2xl bg-white/[0.04] p-4 text-sm"><div className="text-xs text-slate-500">DARI</div><div className="mt-1 break-all text-emerald-300">{selectedMessage.sender}</div><div className="mt-3 text-xs text-slate-500">DITERIMA</div><div className="mt-1">{new Date(selectedMessage.received_at).toLocaleString("id-ID")}</div></div>
+              <button onClick={copyMessageContent} className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl border border-white/10 px-4 py-3 text-sm font-semibold text-slate-200 transition hover:bg-white/5"><Copy size={16}/>{copiedContent ? "Isi email tersalin!" : "Salin isi email"}</button>
               <div className="mt-5 whitespace-pre-wrap break-words text-sm leading-7 text-slate-200">{selectedMessage.body_text || selectedMessage.preview || "Email ini tidak memiliki isi teks yang dapat ditampilkan."}</div>
             </>}
           </section>
