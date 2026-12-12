@@ -88,7 +88,12 @@ export async function POST(req: NextRequest) {
     5,
     Math.min(1440, Number(process.env.MAILBOX_TTL_MINUTES || 60))
   );
-  const textBody = email.text || "";
+  const rawTextBody = typeof email.text === "string" ? email.text : "";
+  // Normalize escaped line breaks sometimes returned literally by upstream email payloads.
+  const textBody = rawTextBody
+    .replace(/\\r\\n/g, "\n")
+    .replace(/\\n/g, "\n")
+    .replace(/\\r/g, "\n");
   const htmlBody = email.html || "";
   const preview = (textBody || htmlBody.replace(/<[^>]*>/g, " "))
     .replace(/\s+/g, " ")
