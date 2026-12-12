@@ -20,6 +20,9 @@ export async function GET(req: NextRequest) {
     .order("received_at", { ascending: false })
     .limit(50);
 
-  if (error) return NextResponse.json({ error: "Gagal membaca inbox." }, { status: 500 });
+  if (error) {
+    console.error("Supabase inbox query failed:", error);
+    return NextResponse.json({ error: "Gagal membaca inbox." }, { status: 500 });
+  }
   return NextResponse.json({ messages: data ?? [] });
 }
