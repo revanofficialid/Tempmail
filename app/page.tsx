@@ -15,6 +15,7 @@ function makeAddress() {
 
 export default function Home() {
   const [address, setAddress] = useState("");
+  const [addressHistory, setAddressHistory] = useState<string[]>([]);
   const [messages, setMessages] = useState<Message[]>([]);
   const [copied, setCopied] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -40,6 +41,21 @@ export default function Home() {
   }, [address]);
 
   useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem("ryzanmail_addresses") || "[]");
+      if (Array.isArray(saved)) {
+        const valid = saved.filter((v): v is string => typeof v === "string" && /^[^@\s]+@mail\.ryzantzy\.biz\.id$/.test(v)).slice(0, 10);
+        setAddressHistory(valid);
+        if (valid.length) setAddress(valid[0]);
+      }
+    } catch { /* Ignore invalid local history. */ }
+  }, []);
+
+  useEffect(() => {
+    try { localStorage.setItem("ryzanmail_addresses", JSON.stringify(addressHistory)); } catch { /* Storage may be unavailable. */ }
+  }, [addressHistory]);
+
+  useEffect(() => {
     if (!address) return;
     refreshInbox();
     if (!autoRefresh) return;
@@ -48,7 +64,9 @@ export default function Home() {
   }, [address, autoRefresh, refreshInbox]);
 
   function createAddress() {
-    setAddress(makeAddress());
+    const next = makeAddress();
+    setAddress(next);
+    setAddressHistory(current => [next, ...current.filter(item => item !== next)].slice(0, 10));
     setMessages([]);
     setSelectedMessage(null);
     setNotice("Alamat dibuat. Kirim email ke alamat ini untuk mulai menerima pesan.");
@@ -112,6 +130,12 @@ export default function Home() {
               <div className="break-all text-base font-semibold sm:text-lg">{address || "Klik tombol buat email baru"}</div>
               <button onClick={copyAddress} disabled={!address} className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl border border-white/10 py-3 text-sm font-semibold transition hover:bg-white/5 disabled:cursor-not-allowed disabled:opacity-40"><Copy size={16}/>{copied ? "Tersalin!" : "Salin alamat"}</button>
             </div>
+            {addressHistory.length > 1 && <div className="mt-3">
+              <label htmlFor="saved-addresses" className="mb-2 block text-xs text-slate-500">Alamat tersimpan di perangkat ini</label>
+              <select id="saved-addresses" value={address} onChange={e => { setAddress(e.target.value); setMessages([]); setSelectedMessage(null); }} className="w-full rounded-xl border border-white/10 bg-[#080d18] px-3 py-3 text-sm text-slate-200">
+                {addressHistory.map(item => <option key={item} value={item}>{item}</option>)}
+              </select>
+            </div>}
             <div className="mt-4 grid grid-cols-2 gap-3">
               <button onClick={createAddress} className="flex items-center justify-center gap-2 rounded-xl bg-emerald-400 px-4 py-3 text-sm font-bold text-slate-950 transition hover:bg-emerald-300"><Plus size={17}/> Buat email</button>
               <button onClick={refreshInbox} disabled={!address || loading} className="flex items-center justify-center gap-2 rounded-xl border border-white/10 px-4 py-3 text-sm font-semibold transition hover:bg-white/5 disabled:opacity-40"><RefreshCw size={16} className={loading ? "animate-spin" : ""}/> Refresh</button>
