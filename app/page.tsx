@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Copy, RefreshCw, Plus, Mail, ShieldCheck, Clock3, Inbox, Zap, KeyRound, Menu } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { Copy, RefreshCw, Plus, Mail, ShieldCheck, Clock3, Inbox, Zap, KeyRound, Menu, X, ArrowLeft, ExternalLink } from "lucide-react";
 
 type Message = { id: string; sender: string; subject: string; preview: string; received_at: string };
+type MessageDetail = Message & { body_text: string | null };
 
 function makeAddress() {
   const chars = "abcdefghjkmnpqrstuvwxyz23456789";
@@ -18,8 +19,11 @@ export default function Home() {
   const [copied, setCopied] = useState(false);
   const [loading, setLoading] = useState(false);
   const [notice, setNotice] = useState("Buat alamat untuk mulai menerima pesan.");
+  const [selectedMessage, setSelectedMessage] = useState<MessageDetail | null>(null);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [autoRefresh, setAutoRefresh] = useState(true);
 
-  async function refreshInbox() {
+  const refreshInbox = useCallback(async () => {
     if (!address) return;
     setLoading(true);
     try {
@@ -29,24 +33,53 @@ export default function Home() {
       setMessages(data.messages || []);
       setNotice(data.messages?.length ? `${data.messages.length} pesan ditemukan` : "Belum ada pesan masuk.");
     } catch {
-      setNotice("Inbox belum terhubung. Selesaikan konfigurasi database dan email inbound.");
-    } finally { setLoading(false); }
-  }
+      setNotice("Inbox belum terhubung. Periksa konfigurasi database dan email inbound.");
+    } finally {
+      setLoading(false);
+    }
+  }, [address]);
+
+  useEffect(() => {
+    if (!address) return;
+    refreshInbox();
+    if (!autoRefresh) return;
+    const timer = window.setInterval(refreshInbox, 10000);
+    return () => window.clearInterval(timer);
+  }, [address, autoRefresh, refreshInbox]);
 
   function createAddress() {
     setAddress(makeAddress());
     setMessages([]);
-    setNotice("Alamat dibuat. Konfigurasikan layanan inbound agar email dapat diterima.");
+    setSelectedMessage(null);
+    setNotice("Alamat dibuat. Kirim email ke alamat ini untuk mulai menerima pesan.");
   }
 
   async function copyAddress() {
     if (!address) return;
-    await navigator.clipboard.writeText(address);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1600);
+    try {
+      await navigator.clipboard.writeText(address);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1600);
+    } catch {
+      setNotice("Clipboard tidak tersedia di browser ini.");
+    }
   }
 
-  useEffect(() => { if (address) refreshInbox(); }, [address]);
+  async function openMessage(message: Message) {
+    setDetailLoading(true);
+    setSelectedMessage({ ...message, body_text: null });
+    try {
+      const res = await fetch(`/api/message/${message.id}?address=${encodeURIComponent(address)}`, { cache: "no-store" });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Gagal membuka pesan");
+      setSelectedMessage(data.message);
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Gagal membuka pesan.");
+      setSelectedMessage(null);
+    } finally {
+      setDetailLoading(false);
+    }
+  }
 
   return (
     <main className="min-h-screen px-4 py-6 sm:px-8">
@@ -83,15 +116,32 @@ export default function Home() {
               <button onClick={createAddress} className="flex items-center justify-center gap-2 rounded-xl bg-emerald-400 px-4 py-3 text-sm font-bold text-slate-950 transition hover:bg-emerald-300"><Plus size={17}/> Buat email</button>
               <button onClick={refreshInbox} disabled={!address || loading} className="flex items-center justify-center gap-2 rounded-xl border border-white/10 px-4 py-3 text-sm font-semibold transition hover:bg-white/5 disabled:opacity-40"><RefreshCw size={16} className={loading ? "animate-spin" : ""}/> Refresh</button>
             </div>
-            <div className="mt-5 flex items-center justify-between text-xs text-slate-500"><span className="flex items-center gap-1.5"><Clock3 size={13}/> Masa berlaku: 60 menit (default)</span><span>Auto-refresh: manual</span></div>
+            <div className="mt-5 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500">
+              <span className="flex items-center gap-1.5"><Clock3 size={13}/> Masa berlaku pesan: 60 menit (default)</span>
+              <button onClick={() => setAutoRefresh(v => !v)} className="rounded-full border border-white/10 px-3 py-1.5 text-slate-300">{autoRefresh ? "Auto-refresh ON · 10 dtk" : "Auto-refresh OFF"}</button>
+            </div>
           </div>
         </section>
 
         <section className="overflow-hidden rounded-3xl border border-white/10 bg-white/[0.035]">
-          <div className="flex items-center justify-between border-b border-white/10 px-5 py-5 sm:px-7"><div><h2 className="font-semibold">Kotak masuk</h2><p className="mt-1 text-xs text-slate-500">Pesan yang diterima akan muncul di sini</p></div><div className="rounded-xl bg-white/5 p-2.5 text-slate-400"><Inbox size={20}/></div></div>
+          <div className="flex items-center justify-between border-b border-white/10 px-5 py-5 sm:px-7">
+            <div><h2 className="font-semibold">Kotak masuk</h2><p className="mt-1 text-xs text-slate-500">Pesan baru dicek otomatis setiap 10 detik</p></div>
+            <div className="rounded-xl bg-white/5 p-2.5 text-slate-400"><Inbox size={20}/></div>
+          </div>
           {messages.length === 0 ? <div className="grid min-h-56 place-items-center px-5 text-center"><div><div className="mx-auto mb-3 grid h-12 w-12 place-items-center rounded-2xl bg-white/5 text-slate-500"><Inbox size={23}/></div><div className="font-medium">Inbox masih kosong</div><p className="mt-2 max-w-sm text-sm text-slate-500">{notice}</p></div></div> :
-            <div className="divide-y divide-white/10">{messages.map(m => <article key={m.id} className="px-5 py-4 sm:px-7"><div className="flex justify-between gap-4"><div className="font-semibold">{m.subject || "(Tanpa subjek)"}</div><time className="shrink-0 text-xs text-slate-500">{new Date(m.received_at).toLocaleString("id-ID")}</time></div><div className="mt-1 text-sm text-emerald-300">{m.sender}</div><p className="mt-2 text-sm text-slate-400">{m.preview}</p></article>)}</div>}
+            <div className="divide-y divide-white/10">{messages.map(m => <button key={m.id} onClick={() => openMessage(m)} className="block w-full px-5 py-4 text-left transition hover:bg-white/[0.04] sm:px-7"><div className="flex justify-between gap-4"><div className="font-semibold">{m.subject || "(Tanpa subjek)"}</div><time className="shrink-0 text-xs text-slate-500">{new Date(m.received_at).toLocaleString("id-ID")}</time></div><div className="mt-1 text-sm text-emerald-300">{m.sender}</div><p className="mt-2 line-clamp-2 text-sm text-slate-400">{m.preview}</p><span className="mt-2 inline-flex items-center gap-1 text-xs text-emerald-300">Buka pesan <ExternalLink size={12}/></span></button>)}</div>}
         </section>
+
+        {selectedMessage && <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-0 backdrop-blur-sm sm:items-center sm:p-5" onClick={() => setSelectedMessage(null)}>
+          <section role="dialog" aria-modal="true" aria-label="Detail email" onClick={e => e.stopPropagation()} className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-t-3xl border border-white/10 bg-[#0c1422] p-5 shadow-2xl sm:rounded-3xl sm:p-7">
+            <div className="mb-5 flex items-center justify-between"><button onClick={() => setSelectedMessage(null)} className="flex items-center gap-2 text-sm text-slate-400 hover:text-white"><ArrowLeft size={17}/> Kembali</button><button onClick={() => setSelectedMessage(null)} aria-label="Tutup" className="rounded-xl border border-white/10 p-2"><X size={17}/></button></div>
+            {detailLoading ? <div className="py-16 text-center text-slate-400">Memuat isi email...</div> : <>
+              <h2 className="break-words text-xl font-bold">{selectedMessage.subject || "(Tanpa subjek)"}</h2>
+              <div className="mt-4 rounded-2xl bg-white/[0.04] p-4 text-sm"><div className="text-xs text-slate-500">DARI</div><div className="mt-1 break-all text-emerald-300">{selectedMessage.sender}</div><div className="mt-3 text-xs text-slate-500">DITERIMA</div><div className="mt-1">{new Date(selectedMessage.received_at).toLocaleString("id-ID")}</div></div>
+              <div className="mt-5 whitespace-pre-wrap break-words text-sm leading-7 text-slate-200">{selectedMessage.body_text || selectedMessage.preview || "Email ini tidak memiliki isi teks yang dapat ditampilkan."}</div>
+            </>}
+          </section>
+        </div>}
 
         <footer className="flex flex-col justify-between gap-3 py-8 text-xs text-slate-600 sm:flex-row"><span>© {new Date().getFullYear()} RyzanMail. Temporary email service.</span><span className="flex items-center gap-2"><KeyRound size={13}/> Jangan gunakan untuk akun sensitif atau penting.</span></footer>
       </div>
