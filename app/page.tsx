@@ -97,7 +97,8 @@ export default function Home() {
 
   async function openMessage(message: Message) {
     setDetailLoading(true);
-    setShowHtmlSource(false);\n    setSelectedMessage({ ...message, body_text: null });
+    setShowHtmlSource(false);
+    setSelectedMessage({ ...message, body_text: null });
     try {
       const res = await fetch(`/api/message/${message.id}?address=${encodeURIComponent(address)}`, { cache: "no-store" });
       const data = await res.json();
