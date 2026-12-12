@@ -63,7 +63,7 @@ export async function GET(
 
   const supabase = createClient(url, key, { auth: { persistSession: false } });
   const { data, error } = await supabase.from("messages")
-    .select("id,sender,subject,preview,body_text,received_at")
+    .select("id,sender,subject,preview,body_text,body_html,received_at")
     .eq("id", id)
     .eq("recipient", address)
     .gt("expires_at", new Date().toISOString())
