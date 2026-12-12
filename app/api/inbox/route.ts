@@ -14,7 +14,7 @@ export async function GET(req: NextRequest) {
 
   const supabase = createClient(url, key, { auth: { persistSession: false } });
   const { data, error } = await supabase.from("messages")
-    .select("id,sender,subject,preview,received_at")
+    .select("id,sender,subject,preview,received_at,expires_at")
     .eq("recipient", address)
     .gt("expires_at", new Date().toISOString())
     .order("received_at", { ascending: false })
