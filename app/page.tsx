@@ -31,6 +31,8 @@ export default function Home() {
   const [copiedContent, setCopiedContent] = useState(false);
   const [showHtmlSource, setShowHtmlSource] = useState(false);
   const [showHtmlPreview, setShowHtmlPreview] = useState(false);
+  const [ttlMinutes, setTtlMinutes] = useState(60);
+  const [creatingAddress, setCreatingAddress] = useState(false);
 
   const refreshInbox = useCallback(async () => {
     if (!address) return;
@@ -76,13 +78,28 @@ export default function Home() {
     return () => window.clearInterval(timer);
   }, [address, autoRefresh, refreshInbox]);
 
-  function createAddress() {
+  async function createAddress() {
+    if (creatingAddress) return;
+    setCreatingAddress(true);
     const next = makeAddress();
-    setAddress(next);
-    setAddressHistory(current => [next, ...current.filter(item => item !== next)].slice(0, 10));
-    setMessages([]);
-    setSelectedMessage(null);
-    setNotice("Alamat dibuat. Kirim email ke alamat ini untuk mulai menerima pesan.");
+    try {
+      const res = await fetch("/api/mailbox", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ address: next, ttlMinutes })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Gagal membuat alamat email.");
+      setAddress(next);
+      setAddressHistory(current => [next, ...current.filter(item => item !== next)].slice(0, 10));
+      setMessages([]);
+      setSelectedMessage(null);
+      setNotice(`Alamat dibuat. Email baru akan kedaluwarsa dalam ${ttlMinutes} menit.`);
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Gagal membuat alamat email.");
+    } finally {
+      setCreatingAddress(false);
+    }
   }
 
   async function copyAddress() {
@@ -246,12 +263,27 @@ export default function Home() {
                 {addressHistory.map(item => <option key={item} value={item}>{item}</option>)}
               </select>
             </div>}
+            <div className="mt-4">
+              <label htmlFor="mailbox-ttl" className="mb-2 block text-xs font-medium text-slate-400">Masa berlaku email baru</label>
+              <select id="mailbox-ttl" value={ttlMinutes} onChange={e => setTtlMinutes(Number(e.target.value))} className="w-full rounded-xl border border-white/10 bg-[#080d18] px-3 py-3 text-sm text-slate-200">
+                <option value={5}>5 menit</option>
+                <option value={10}>10 menit</option>
+                <option value={15}>15 menit</option>
+                <option value={30}>30 menit</option>
+                <option value={60}>1 jam</option>
+                <option value={120}>2 jam</option>
+                <option value={360}>6 jam</option>
+                <option value={720}>12 jam</option>
+                <option value={1440}>24 jam</option>
+              </select>
+              <p className="mt-2 text-[11px] leading-5 text-slate-500">Pengaturan diterapkan saat membuat alamat baru. Alamat yang sudah dibuat tidak berubah.</p>
+            </div>
             <div className="mt-4 grid grid-cols-2 gap-3">
-              <button onClick={createAddress} className="flex items-center justify-center gap-2 rounded-xl bg-emerald-400 px-4 py-3 text-sm font-bold text-slate-950 transition hover:bg-emerald-300"><Plus size={17}/> Buat email</button>
+              <button onClick={createAddress} disabled={creatingAddress} className="flex items-center justify-center gap-2 rounded-xl bg-emerald-400 px-4 py-3 text-sm font-bold text-slate-950 transition hover:bg-emerald-300 disabled:opacity-50"><Plus size={17}/>{creatingAddress ? "Membuat..." : "Buat email"}</button>
               <button onClick={refreshInbox} disabled={!address || loading} className="flex items-center justify-center gap-2 rounded-xl border border-white/10 px-4 py-3 text-sm font-semibold transition hover:bg-white/5 disabled:opacity-40"><RefreshCw size={16} className={loading ? "animate-spin" : ""}/> Refresh</button>
             </div>
             <div className="mt-5 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500">
-              <span className="flex items-center gap-1.5"><Clock3 size={13}/> Masa berlaku pesan: 60 menit (default)</span>
+              <span className="flex items-center gap-1.5"><Clock3 size={13}/> Durasi pilihan: {ttlMinutes >= 60 ? `${ttlMinutes / 60} jam` : `${ttlMinutes} menit`}</span>
               <button onClick={() => setAutoRefresh(v => !v)} className="rounded-full border border-white/10 px-3 py-1.5 text-slate-300">{autoRefresh ? "Auto-refresh ON · 10 dtk" : "Auto-refresh OFF"}</button>
             </div>
           </div>
