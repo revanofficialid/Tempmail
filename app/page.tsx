@@ -52,6 +52,17 @@ export default function Home() {
 
   useEffect(() => {
     try {
+      const savedTtl = Number(localStorage.getItem("ryzanmail_ttl"));
+      if ([5, 10, 15, 30, 60, 120, 360, 720, 1440].includes(savedTtl)) setTtlMinutes(savedTtl);
+    } catch { /* Keep default duration when storage is unavailable. */ }
+  }, []);
+
+  useEffect(() => {
+    try { localStorage.setItem("ryzanmail_ttl", String(ttlMinutes)); } catch { /* Storage may be unavailable. */ }
+  }, [ttlMinutes]);
+
+  useEffect(() => {
+    try {
       const saved = JSON.parse(localStorage.getItem("ryzanmail_addresses") || "[]");
       if (Array.isArray(saved)) {
         const valid = saved.filter((v): v is string => typeof v === "string" && /^[^@\s]+@mail\.ryzantzy\.biz\.id$/.test(v)).slice(0, 10);
