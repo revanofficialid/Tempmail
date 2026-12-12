@@ -26,6 +26,7 @@ export default function Home() {
   const [now, setNow] = useState(Date.now());
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
+  const [clearingInbox, setClearingInbox] = useState(false);
 
   const refreshInbox = useCallback(async () => {
     if (!address) return;
@@ -124,6 +125,23 @@ export default function Home() {
     }
   }
 
+  async function clearInbox() {
+    if (!address || messages.length === 0) return;
+    if (!window.confirm(`Hapus semua ${messages.length} email dari alamat ini? Tindakan ini tidak bisa dibatalkan.`)) return;
+    setClearingInbox(true);
+    try {
+      const res = await fetch(`/api/inbox?address=${encodeURIComponent(address)}`, { method: "DELETE" });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Gagal menghapus semua email.");
+      setMessages([]);
+      setSelectedMessage(null);
+      setNotice(`${data.deleted ?? 0} email berhasil dihapus.`);
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Gagal menghapus semua email.");
+    } finally {
+      setClearingInbox(false);
+    }
+  }
   const visibleMessages = messages.filter(message =>
     [message.sender, message.subject, message.preview].some(value =>
       (value || "").toLowerCase().includes(searchQuery.trim().toLowerCase())
@@ -189,7 +207,7 @@ export default function Home() {
         <section className="overflow-hidden rounded-3xl border border-white/10 bg-white/[0.035]">
           <div className="flex items-center justify-between border-b border-white/10 px-5 py-5 sm:px-7">
             <div><h2 className="font-semibold">Kotak masuk</h2><p className="mt-1 text-xs text-slate-500">Pesan baru dicek otomatis setiap 10 detik</p></div>
-            <div className="rounded-xl bg-white/5 p-2.5 text-slate-400"><Inbox size={20}/></div>
+            <div className="flex items-center gap-2"><div className="rounded-xl bg-white/5 p-2.5 text-slate-400"><Inbox size={20}/></div>{messages.length > 0 && <button onClick={clearInbox} disabled={clearingInbox} className="flex items-center gap-2 rounded-xl border border-red-400/20 px-3 py-2.5 text-xs font-medium text-red-300 transition hover:bg-red-400/10 disabled:opacity-50"><Trash2 size={14}/>{clearingInbox ? "Menghapus..." : "Hapus semua"}</button>}</div>
           </div>
           {messages.length > 0 && <div className="border-b border-white/10 px-5 py-4 sm:px-7"><label className="flex items-center gap-3 rounded-xl border border-white/10 bg-[#080d18] px-3 py-2.5"><Search size={17} className="shrink-0 text-slate-500"/><input value={searchQuery} onChange={e => setSearchQuery(e.target.value)} placeholder="Cari pengirim, subjek, atau isi email..." className="min-w-0 flex-1 bg-transparent text-sm text-slate-200 outline-none placeholder:text-slate-600"/></label></div>}
           {messages.length === 0 ? <div className="grid min-h-56 place-items-center px-5 text-center"><div><div className="mx-auto mb-3 grid h-12 w-12 place-items-center rounded-2xl bg-white/5 text-slate-500"><Inbox size={23}/></div><div className="font-medium">Inbox masih kosong</div><p className="mt-2 max-w-sm text-sm text-slate-500">{notice}</p></div></div> :
