@@ -1,9 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Copy, RefreshCw, Plus, Mail, ShieldCheck, Clock3, Inbox, Zap, KeyRound, Menu, X, ArrowLeft, ExternalLink } from "lucide-react";
+import { Copy, RefreshCw, Plus, Mail, ShieldCheck, Clock3, Inbox, Zap, KeyRound, Menu, X, ArrowLeft, ExternalLink, Trash2 } from "lucide-react";
 
-type Message = { id: string; sender: string; subject: string; preview: string; received_at: string };
+type Message = { id: string; sender: string; subject: string; preview: string; received_at: string; expires_at: string };
 type MessageDetail = Message & { body_text: string | null };
 
 function makeAddress() {
@@ -23,6 +23,8 @@ export default function Home() {
   const [selectedMessage, setSelectedMessage] = useState<MessageDetail | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [autoRefresh, setAutoRefresh] = useState(true);
+  const [now, setNow] = useState(Date.now());
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const refreshInbox = useCallback(async () => {
     if (!address) return;
@@ -54,6 +56,11 @@ export default function Home() {
   useEffect(() => {
     try { localStorage.setItem("ryzanmail_addresses", JSON.stringify(addressHistory)); } catch { /* Storage may be unavailable. */ }
   }, [addressHistory]);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     if (!address) return;
@@ -97,6 +104,31 @@ export default function Home() {
     } finally {
       setDetailLoading(false);
     }
+  }
+
+  async function deleteMessage(message: Message) {
+    if (!window.confirm("Hapus email ini secara permanen?")) return;
+    setDeletingId(message.id);
+    try {
+      const res = await fetch(`/api/message/${message.id}?address=${encodeURIComponent(address)}`, { method: "DELETE" });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Gagal menghapus email.");
+      setMessages(current => current.filter(item => item.id !== message.id));
+      if (selectedMessage?.id === message.id) setSelectedMessage(null);
+      setNotice("Email berhasil dihapus.");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Gagal menghapus email.");
+    } finally {
+      setDeletingId(null);
+    }
+  }
+
+  function timeLeft(expiresAt: string) {
+    const seconds = Math.max(0, Math.floor((new Date(expiresAt).getTime() - now) / 1000));
+    if (seconds <= 0) return "Kedaluwarsa";
+    const minutes = Math.floor(seconds / 60);
+    const remainingSeconds = seconds % 60;
+    return minutes > 0 ? `${minutes}m ${remainingSeconds}s tersisa` : `${remainingSeconds}s tersisa`;
   }
 
   return (
@@ -153,7 +185,7 @@ export default function Home() {
             <div className="rounded-xl bg-white/5 p-2.5 text-slate-400"><Inbox size={20}/></div>
           </div>
           {messages.length === 0 ? <div className="grid min-h-56 place-items-center px-5 text-center"><div><div className="mx-auto mb-3 grid h-12 w-12 place-items-center rounded-2xl bg-white/5 text-slate-500"><Inbox size={23}/></div><div className="font-medium">Inbox masih kosong</div><p className="mt-2 max-w-sm text-sm text-slate-500">{notice}</p></div></div> :
-            <div className="divide-y divide-white/10">{messages.map(m => <button key={m.id} onClick={() => openMessage(m)} className="block w-full px-5 py-4 text-left transition hover:bg-white/[0.04] sm:px-7"><div className="flex justify-between gap-4"><div className="font-semibold">{m.subject || "(Tanpa subjek)"}</div><time className="shrink-0 text-xs text-slate-500">{new Date(m.received_at).toLocaleString("id-ID")}</time></div><div className="mt-1 text-sm text-emerald-300">{m.sender}</div><p className="mt-2 line-clamp-2 text-sm text-slate-400">{m.preview}</p><span className="mt-2 inline-flex items-center gap-1 text-xs text-emerald-300">Buka pesan <ExternalLink size={12}/></span></button>)}</div>}
+            <div className="divide-y divide-white/10">{messages.map(m => <div key={m.id} className="flex items-start gap-3 px-5 py-4 transition hover:bg-white/[0.025] sm:px-7"><button onClick={() => openMessage(m)} className="min-w-0 flex-1 text-left"><div className="flex flex-wrap justify-between gap-2"><div className="font-semibold">{m.subject || "(Tanpa subjek)"}</div><time className="text-xs text-slate-500">{new Date(m.received_at).toLocaleString("id-ID")}</time></div><div className="mt-1 break-all text-sm text-emerald-300">{m.sender}</div><p className="mt-2 line-clamp-2 text-sm text-slate-400">{m.preview}</p><span className="mt-2 inline-flex items-center gap-1 text-xs text-emerald-300">Buka pesan <ExternalLink size={12}/></span><span className="ml-3 inline-flex items-center gap-1 text-xs text-amber-300"><Clock3 size={12}/>{timeLeft(m.expires_at)}</span></button><button onClick={() => deleteMessage(m)} disabled={deletingId === m.id} aria-label="Hapus email" title="Hapus email" className="shrink-0 rounded-xl border border-red-400/20 p-2.5 text-red-300 transition hover:bg-red-400/10 disabled:opacity-50"><Trash2 size={16}/></button></div>)}</div>}
         </section>
 
         {selectedMessage && <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-0 backdrop-blur-sm sm:items-center sm:p-5" onClick={() => setSelectedMessage(null)}>
