@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Copy, RefreshCw, Plus, Mail, ShieldCheck, Clock3, Inbox, Zap, KeyRound, Menu, X, ArrowLeft, ExternalLink, Trash2, Search } from "lucide-react";
 
 type Message = { id: string; sender: string; subject: string; preview: string; received_at: string; expires_at: string };
-type MessageDetail = Message & { body_text: string | null };
+type MessageDetail = Message & { body_text: string | null; body_html?: string | null };
 
 function makeAddress() {
   const chars = "abcdefghjkmnpqrstuvwxyz23456789";
@@ -28,7 +28,7 @@ export default function Home() {
   const [searchQuery, setSearchQuery] = useState("");
   const [sortOrder, setSortOrder] = useState<"newest" | "oldest">("newest");
   const [clearingInbox, setClearingInbox] = useState(false);
-  const [copiedContent, setCopiedContent] = useState(false);
+  const [copiedContent, setCopiedContent] = useState(false);\n  const [showHtmlSource, setShowHtmlSource] = useState(false);
 
   const refreshInbox = useCallback(async () => {
     if (!address) return;
@@ -96,7 +96,7 @@ export default function Home() {
 
   async function openMessage(message: Message) {
     setDetailLoading(true);
-    setSelectedMessage({ ...message, body_text: null });
+    setShowHtmlSource(false);\n    setSelectedMessage({ ...message, body_text: null });
     try {
       const res = await fetch(`/api/message/${message.id}?address=${encodeURIComponent(address)}`, { cache: "no-store" });
       const data = await res.json();
@@ -273,7 +273,7 @@ export default function Home() {
               <div className="mt-4 rounded-2xl bg-white/[0.04] p-4 text-sm"><div className="text-xs text-slate-500">DARI</div><div className="mt-1 break-all text-emerald-300">{selectedMessage.sender}</div><div className="mt-3 text-xs text-slate-500">DITERIMA</div><div className="mt-1">{new Date(selectedMessage.received_at).toLocaleString("id-ID")}</div></div>
               <button onClick={copyMessageContent} className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl border border-white/10 px-4 py-3 text-sm font-semibold text-slate-200 transition hover:bg-white/5"><Copy size={16}/>{copiedContent ? "Isi email tersalin!" : "Salin isi email"}</button>
               <button onClick={downloadMessageText} className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl border border-white/10 px-4 py-3 text-sm font-semibold text-slate-200 transition hover:bg-white/5"><ExternalLink size={16}/> Unduh isi email (.txt)</button>
-              <div className="mt-5 whitespace-pre-wrap break-words text-sm leading-7 text-slate-200">{selectedMessage.body_text || selectedMessage.preview || "Email ini tidak memiliki isi teks yang dapat ditampilkan."}</div>
+              <div className="mt-5 flex items-center justify-between gap-3"><div className="text-xs font-semibold uppercase tracking-wider text-slate-500">Isi email</div>{selectedMessage.body_html && <button onClick={() => setShowHtmlSource(value => !value)} className="rounded-lg border border-white/10 px-3 py-2 text-xs text-slate-300 hover:bg-white/5">{showHtmlSource ? "Lihat teks" : "Lihat sumber HTML"}</button>}</div>\n              {showHtmlSource && selectedMessage.body_html ? <pre className="mt-3 max-h-[50vh] overflow-auto whitespace-pre-wrap break-all rounded-xl border border-white/10 bg-black/30 p-4 text-xs leading-6 text-slate-300">{selectedMessage.body_html}</pre> : <div className="mt-3 whitespace-pre-wrap break-words text-sm leading-7 text-slate-200">{selectedMessage.body_text || selectedMessage.preview || "Email ini tidak memiliki isi teks yang dapat ditampilkan."}</div>}
             </>}
           </section>
         </div>}
