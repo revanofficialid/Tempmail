@@ -28,7 +28,8 @@ export default function Home() {
   const [searchQuery, setSearchQuery] = useState("");
   const [sortOrder, setSortOrder] = useState<"newest" | "oldest">("newest");
   const [clearingInbox, setClearingInbox] = useState(false);
-  const [copiedContent, setCopiedContent] = useState(false);\n  const [showHtmlSource, setShowHtmlSource] = useState(false);
+  const [copiedContent, setCopiedContent] = useState(false);
+  const [showHtmlSource, setShowHtmlSource] = useState(false);
 
   const refreshInbox = useCallback(async () => {
     if (!address) return;
