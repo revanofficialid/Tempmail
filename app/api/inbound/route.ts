@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from "next/server";
-import { Resend } from "resend";
 import { Webhook } from "svix";
 import { createClient } from "@supabase/supabase-js";
 
@@ -51,10 +50,31 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const resend = new Resend(apiKey);
-  const { data: email, error: fetchError } = await resend.emails.receiving.get(emailId);
+  let email: any;
+  try {
+    const emailResponse = await fetch(
+      `https://api.resend.com/emails/receiving/${encodeURIComponent(emailId)}`,
+      {
+        method: "GET",
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          Accept: "application/json"
+        },
+        cache: "no-store"
+      }
+    );
 
-  if (fetchError || !email) {
+    if (!emailResponse.ok) {
+      console.error("Resend receiving API error:", emailResponse.status);
+      return NextResponse.json(
+        { error: "Could not retrieve received email." },
+        { status: 502 }
+      );
+    }
+
+    email = await emailResponse.json();
+  } catch (error) {
+    console.error("Resend receiving request failed:", error);
     return NextResponse.json(
       { error: "Could not retrieve received email." },
       { status: 502 }
@@ -90,6 +110,7 @@ export async function POST(req: NextRequest) {
   });
 
   if (error) {
+    console.error("Supabase message insert failed:", error);
     return NextResponse.json(
       { error: "Could not store received email." },
       { status: 500 }
