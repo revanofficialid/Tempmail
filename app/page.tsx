@@ -30,6 +30,7 @@ export default function Home() {
   const [clearingInbox, setClearingInbox] = useState(false);
   const [copiedContent, setCopiedContent] = useState(false);
   const [showHtmlSource, setShowHtmlSource] = useState(false);
+  const [showHtmlPreview, setShowHtmlPreview] = useState(false);
 
   const refreshInbox = useCallback(async () => {
     if (!address) return;
@@ -98,6 +99,7 @@ export default function Home() {
   async function openMessage(message: Message) {
     setDetailLoading(true);
     setShowHtmlSource(false);
+    setShowHtmlPreview(false);
     setSelectedMessage({ ...message, body_text: null });
     try {
       const res = await fetch(`/api/message/${message.id}?address=${encodeURIComponent(address)}`, { cache: "no-store" });
@@ -275,8 +277,8 @@ export default function Home() {
               <div className="mt-4 rounded-2xl bg-white/[0.04] p-4 text-sm"><div className="text-xs text-slate-500">DARI</div><div className="mt-1 break-all text-emerald-300">{selectedMessage.sender}</div><div className="mt-3 text-xs text-slate-500">DITERIMA</div><div className="mt-1">{new Date(selectedMessage.received_at).toLocaleString("id-ID")}</div></div>
               <button onClick={copyMessageContent} className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl border border-white/10 px-4 py-3 text-sm font-semibold text-slate-200 transition hover:bg-white/5"><Copy size={16}/>{copiedContent ? "Isi email tersalin!" : "Salin isi email"}</button>
               <button onClick={downloadMessageText} className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl border border-white/10 px-4 py-3 text-sm font-semibold text-slate-200 transition hover:bg-white/5"><ExternalLink size={16}/> Unduh isi email (.txt)</button>
-              <div className="mt-5 flex items-center justify-between gap-3"><div className="text-xs font-semibold uppercase tracking-wider text-slate-500">Isi email</div>{selectedMessage.body_html && <button onClick={() => setShowHtmlSource(value => !value)} className="rounded-lg border border-white/10 px-3 py-2 text-xs text-slate-300 hover:bg-white/5">{showHtmlSource ? "Lihat teks" : "Lihat sumber HTML"}</button>}</div>
-              {showHtmlSource && selectedMessage.body_html ? <pre className="mt-3 max-h-[50vh] overflow-auto whitespace-pre-wrap break-all rounded-xl border border-white/10 bg-black/30 p-4 text-xs leading-6 text-slate-300">{selectedMessage.body_html}</pre> : <div className="mt-3 whitespace-pre-wrap break-words text-sm leading-7 text-slate-200">{selectedMessage.body_text || selectedMessage.preview || "Email ini tidak memiliki isi teks yang dapat ditampilkan."}</div>}
+              <div className="mt-5 flex items-center justify-between gap-3"><div className="text-xs font-semibold uppercase tracking-wider text-slate-500">Isi email</div>{selectedMessage.body_html && <div className="flex flex-wrap gap-2"><button onClick={() => { setShowHtmlSource(value => !value); setShowHtmlPreview(false); }} className="rounded-lg border border-white/10 px-3 py-2 text-xs text-slate-300 hover:bg-white/5">{showHtmlSource ? "Lihat teks" : "Sumber HTML"}</button><button onClick={() => { setShowHtmlPreview(value => !value); setShowHtmlSource(false); }} className="rounded-lg border border-emerald-400/20 px-3 py-2 text-xs text-emerald-300 hover:bg-emerald-400/10">{showHtmlPreview ? "Tutup preview" : "Preview HTML"}</button></div>}</div>
+              {showHtmlPreview && selectedMessage.body_html ? <div className="mt-3 overflow-hidden rounded-xl border border-white/10 bg-white"><iframe title="Pratinjau HTML email" sandbox="" referrerPolicy="no-referrer" className="h-[55vh] min-h-72 w-full bg-white" srcDoc={`<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:; form-action 'none'; base-uri 'none'"><meta name="viewport" content="width=device-width, initial-scale=1"><style>body{font-family:Arial,sans-serif;color:#111;background:#fff;margin:16px;overflow-wrap:anywhere}img{max-width:100%;height:auto}table{max-width:100%}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style></head><body>${selectedMessage.body_html}</body></html>`} /></div> : showHtmlSource && selectedMessage.body_html ? <pre className="mt-3 max-h-[50vh] overflow-auto whitespace-pre-wrap break-all rounded-xl border border-white/10 bg-black/30 p-4 text-xs leading-6 text-slate-300">{selectedMessage.body_html}</pre> : <div className="mt-3 whitespace-pre-wrap break-words text-sm leading-7 text-slate-200">{selectedMessage.body_text || selectedMessage.preview || "Email ini tidak memiliki isi teks yang dapat ditampilkan."}</div>}
             </>}
           </section>
         </div>}
