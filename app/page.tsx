@@ -159,6 +159,13 @@ export default function Home() {
       setClearingInbox(false);
     }
   }
+  const expiringSoonCount = messages.filter(message => {
+    const expiry = new Date(message.expires_at).getTime();
+    return expiry > now && expiry - now <= 10 * 60 * 1000;
+  }).length;
+  const latestMessageAt = messages.length
+    ? messages.reduce((latest, item) => new Date(item.received_at).getTime() > new Date(latest).getTime() ? item.received_at : latest, messages[0].received_at)
+    : null;
   const visibleMessages = messages.filter(message =>
     [message.sender, message.subject, message.preview].some(value =>
       (value || "").toLowerCase().includes(searchQuery.trim().toLowerCase())
@@ -227,6 +234,8 @@ export default function Home() {
             <div className="flex items-center gap-2"><div className="rounded-xl bg-white/5 p-2.5 text-slate-400"><Inbox size={20}/></div>{messages.length > 0 && <button onClick={clearInbox} disabled={clearingInbox} className="flex items-center gap-2 rounded-xl border border-red-400/20 px-3 py-2.5 text-xs font-medium text-red-300 transition hover:bg-red-400/10 disabled:opacity-50"><Trash2 size={14}/>{clearingInbox ? "Menghapus..." : "Hapus semua"}</button>}</div>
           </div>
           {messages.length > 0 && <div className="border-b border-white/10 px-5 py-4 sm:px-7"><label className="flex items-center gap-3 rounded-xl border border-white/10 bg-[#080d18] px-3 py-2.5"><Search size={17} className="shrink-0 text-slate-500"/><input value={searchQuery} onChange={e => setSearchQuery(e.target.value)} placeholder="Cari pengirim, subjek, atau isi email..." className="min-w-0 flex-1 bg-transparent text-sm text-slate-200 outline-none placeholder:text-slate-600"/></label></div>}
+          {messages.length > 0 && <div className="grid grid-cols-2 gap-3 border-b border-white/10 px-5 py-4 sm:grid-cols-3 sm:px-7"><div className="rounded-xl bg-white/[0.035] p-3"><div className="text-xs text-slate-500">Total email aktif</div><div className="mt-1 text-xl font-bold text-slate-100">{messages.length}</div></div><div className="rounded-xl bg-white/[0.035] p-3"><div className="text-xs text-slate-500">Segera kedaluwarsa</div><div className="mt-1 text-xl font-bold text-amber-300">{expiringSoonCount}</div></div><div className="col-span-2 rounded-xl bg-white/[0.035] p-3 sm:col-span-1"><div className="text-xs text-slate-500">Email terbaru</div><div className="mt-1 text-sm font-semibold text-slate-200">{latestMessageAt ? new Date(latestMessageAt).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }) : "—"}</div></div></div>}
+
           {messages.length === 0 ? <div className="grid min-h-56 place-items-center px-5 text-center"><div><div className="mx-auto mb-3 grid h-12 w-12 place-items-center rounded-2xl bg-white/5 text-slate-500"><Inbox size={23}/></div><div className="font-medium">Inbox masih kosong</div><p className="mt-2 max-w-sm text-sm text-slate-500">{notice}</p></div></div> :
             <div className="divide-y divide-white/10">{visibleMessages.length === 0 ? <div className="px-5 py-10 text-center text-sm text-slate-500">Tidak ada email yang cocok dengan pencarian.</div> : visibleMessages.map(m => <div key={m.id} className="flex items-start gap-3 px-5 py-4 transition hover:bg-white/[0.025] sm:px-7"><button onClick={() => openMessage(m)} className="min-w-0 flex-1 text-left"><div className="flex flex-wrap justify-between gap-2"><div className="font-semibold">{m.subject || "(Tanpa subjek)"}</div><time className="text-xs text-slate-500">{new Date(m.received_at).toLocaleString("id-ID")}</time></div><div className="mt-1 break-all text-sm text-emerald-300">{m.sender}</div><p className="mt-2 line-clamp-2 text-sm text-slate-400">{m.preview}</p><span className="mt-2 inline-flex items-center gap-1 text-xs text-emerald-300">Buka pesan <ExternalLink size={12}/></span><span className="ml-3 inline-flex items-center gap-1 text-xs text-amber-300"><Clock3 size={12}/>{timeLeft(m.expires_at)}</span></button><button onClick={() => deleteMessage(m)} disabled={deletingId === m.id} aria-label="Hapus email" title="Hapus email" className="shrink-0 rounded-xl border border-red-400/20 p-2.5 text-red-300 transition hover:bg-red-400/10 disabled:opacity-50"><Trash2 size={16}/></button></div>)}</div>}
         </section>
