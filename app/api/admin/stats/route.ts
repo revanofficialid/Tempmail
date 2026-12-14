@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
+import { isAdminAuthenticated } from "@/lib/admin-auth";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -13,10 +14,7 @@ function getRange(req: NextRequest) {
 }
 
 export async function GET(req: NextRequest) {
-  const expected = process.env.ADMIN_STATS_TOKEN;
-  const supplied = req.headers.get("x-admin-token");
-  if (!expected) return NextResponse.json({ error: "Admin dashboard belum dikonfigurasi." }, { status: 503 });
-  if (!supplied || supplied !== expected) return NextResponse.json({ error: "Akses ditolak." }, { status: 401 });
+  if (!isAdminAuthenticated(req)) return NextResponse.json({ error: "Sesi admin tidak valid atau sudah berakhir. Silakan login kembali." }, { status: 401 });
 
   const range = getRange(req);
   if (!range) return NextResponse.json({ error: "Rentang tanggal tidak valid." }, { status: 400 });
