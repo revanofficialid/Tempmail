@@ -3,6 +3,9 @@
 import { useEffect, useState } from "react";
 import { BarChart3, LockKeyhole, RefreshCw, Mail, Inbox, Trash2, Clock3, Users, Download, LogOut } from "lucide-react";
 
+type HealthCheck = { status: "online" | "warning" | "offline"; message: string; checkedAt: string };
+type Health = { checks: Record<string, HealthCheck>; checkedAt: string };
+
 type Stats = {
   mailboxes: number;
   storedMessages: number;
@@ -24,6 +27,9 @@ export default function AdminPage() {
   const [authenticated, setAuthenticated] = useState(false);
   const [checking, setChecking] = useState(true);
   const [stats, setStats] = useState<Stats | null>(null);
+  const [health, setHealth] = useState<Health | null>(null);
+  const [healthLoading, setHealthLoading] = useState(false);
+  const [healthError, setHealthError] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const today = localDate(new Date());
@@ -33,10 +39,26 @@ export default function AdminPage() {
   useEffect(() => {
     fetch("/api/admin/session", { cache: "no-store" })
       .then(response => response.json())
-      .then(data => setAuthenticated(Boolean(data.authenticated)))
+      .then(data => {
+        const active = Boolean(data.authenticated);
+        setAuthenticated(active);
+        if (active) void loadHealth();
+      })
       .catch(() => setAuthenticated(false))
       .finally(() => setChecking(false));
   }, []);
+
+  async function loadHealth() {
+    setHealthLoading(true); setHealthError("");
+    try {
+      const response = await fetch("/api/admin/health", { cache: "no-store", credentials: "same-origin" });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || "Gagal memeriksa status layanan.");
+      setHealth(data);
+    } catch (err) {
+      setHealthError(err instanceof Error ? err.message : "Pemeriksaan status gagal.");
+    } finally { setHealthLoading(false); }
+  }
 
   async function login(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -49,6 +71,7 @@ export default function AdminPage() {
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || "Login gagal.");
       setAuthenticated(true); setPassword(""); setUsername("");
+      void loadHealth();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Login gagal.");
     } finally { setLoading(false); }
@@ -56,7 +79,7 @@ export default function AdminPage() {
 
   async function logout() {
     await fetch("/api/admin/login", { method: "DELETE" });
-    setAuthenticated(false); setStats(null); setPassword(""); setUsername(""); setError("");
+    setAuthenticated(false); setStats(null); setHealth(null); setPassword(""); setUsername(""); setError("");
   }
 
   async function request(path: string) {
@@ -137,6 +160,32 @@ export default function AdminPage() {
               <button onClick={exportCsv} disabled={loading} className="inline-flex items-center gap-2 rounded-xl border border-white/15 px-5 py-3 font-semibold disabled:opacity-60"><Download size={17}/>Export CSV</button>
             </div>
             {error && <p role="alert" className="mt-3 text-sm text-rose-300">{error}</p>}
+          </section>
+          <section className="mt-6 rounded-2xl border border-white/10 bg-slate-900 p-5">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+              <div><h2 className="font-semibold">Status sistem</h2><p className="mt-1 text-xs text-slate-400">Pemeriksaan koneksi layanan dan konfigurasi.</p></div>
+              <button onClick={loadHealth} disabled={healthLoading} className="inline-flex items-center gap-2 rounded-xl border border-white/15 px-4 py-2 text-sm disabled:opacity-60"><RefreshCw size={15} className={healthLoading ? "animate-spin" : ""}/>{healthLoading ? "Memeriksa..." : "Periksa ulang"}</button>
+            </div>
+            {healthError && <p role="alert" className="mb-3 text-sm text-rose-300">{healthError}</p>}
+            {!health && !healthLoading && !healthError && <p className="text-sm text-slate-400">Belum ada hasil pemeriksaan.</p>}
+            {health && <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {[
+                ["Website", health.checks.website],
+                ["Supabase", health.checks.supabase],
+                ["Resend API", health.checks.resend],
+                ["Inbound webhook", health.checks.webhook],
+                ["Cleanup otomatis", health.checks.cleanup]
+              ].map(([name, check]) => {
+                const item = check as HealthCheck;
+                const color = item.status === "online" ? "text-emerald-300" : item.status === "warning" ? "text-amber-300" : "text-rose-300";
+                const label = item.status === "online" ? "Normal" : item.status === "warning" ? "Perlu dicek" : "Bermasalah";
+                return <article key={name as string} className="rounded-xl border border-white/10 bg-slate-950/70 p-4">
+                  <div className="flex items-center justify-between gap-2"><span className="font-medium">{name as string}</span><span className={`text-xs font-semibold ${color}`}>{label}</span></div>
+                  <p className="mt-2 text-xs leading-5 text-slate-400">{item.message}</p>
+                </article>;
+              })}
+            </div>}
+            {health && <p className="mt-3 text-xs text-slate-500">Terakhir diperiksa: {new Date(health.checkedAt).toLocaleString("id-ID")}. Webhook dan jadwal cron diperiksa dari kelengkapan konfigurasi, bukan pengujian pengiriman/jadwal secara langsung.</p>}
           </section>
           {stats && <>
             <div className="mb-5 mt-8 flex items-center justify-between"><h2 className="text-lg font-semibold">Ringkasan statistik</h2><span className="text-xs text-slate-400">{stats.range.from} — {stats.range.to}</span></div>
