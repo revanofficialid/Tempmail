@@ -1,14 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
+import { isAdminAuthenticated } from "@/lib/admin-auth";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 export async function GET(req: NextRequest) {
-  const expected = process.env.ADMIN_STATS_TOKEN;
-  if (!expected || req.headers.get("x-admin-token") !== expected) {
-    return NextResponse.json({ error: "Akses ditolak." }, { status: 401 });
-  }
+  if (!isAdminAuthenticated(req)) return NextResponse.json({ error: "Sesi admin tidak valid atau sudah berakhir. Silakan login kembali." }, { status: 401 });
   const from = req.nextUrl.searchParams.get("from");
   const to = req.nextUrl.searchParams.get("to");
   const valid = (value: string | null) => !!value && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value + "T00:00:00Z"));
